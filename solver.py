@@ -77,7 +77,7 @@ class Solver:
 
         self.norm=(np.sqrt(self.N))/self.a_h
         self.waves[0]=psi0*self.norm
-        return psi0;
+        return psi0
 
         
 
