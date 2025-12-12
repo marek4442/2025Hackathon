@@ -1,11 +1,22 @@
 import numpy as np
 import math
-import sympy as sp
+"""
+Search For Vortices in 2D Bec Using Quantum Computing and GPU Acceleration
+By: Marek Estrada
+"""
 
+import sympy as sp
+import cupy as cp
 from matplotlib.widgets import Slider
 import matplotlib
-matplotlib.use('TkAgg')  # or 'Qt5Agg' if you have PyQt5 installed
+matplotlib.use('TkAgg')  # or 'Qt5Agg' if  PyQt5 installed
 import matplotlib.pyplot as plt
+from qiskit import QuantumCircuit, transpile
+from qiskit_aer import AerSimulator
+import numpy as np
+import matplotlib.pyplot as plt
+
+
 
 class Solver:
     
@@ -166,8 +177,158 @@ class Solver:
                     
             
 
-   
 
+
+    def find_vortices_q(self,top,bottom,left,right,j,k):
+        qc=QuantumCircuit(4,4)
+        qc.h([0,1,2,3])
+        qc.rz(np.angle(top),0)
+        qc.rz(np.angle(bottom),1)
+        qc.rz(np.angle(left),2)
+        qc.rz(np.angle(right),3)
+        #phase difference
+        qc.cx(0,1)
+        qc.cx(1,2)
+        qc.cx(2,3)
+        qc.cx(3,0)
+        qc.measure([0,1,2,3],[0,1,2,3])
+        backend=AerSimulator()
+        tq=transpile(qc,backend)
+        job = backend.run(tq,shots=128)
+        result = job.result()
+        counts = result.get_counts()
+        prob_11=counts.get('1111',0)/128
+        if prob_11>0.05:
+        return (j-128,k-128)
+
+
+   
+    def detect_vortices_quant(self,step,threshold=np.pi):
+        if step<0 or step>=len(self.waves):
+            return []
+        wave=self.waves[step]
+        vortices = []
+        for i in range(256):
+            for j in range(256):
+                top = wave[i-1,j] if i>0 else 0
+                bottom = wave[i+1,j] if i<255 else 0
+                left = wave[i,j-1] if j>0 else 0
+                right = wave[i,j+1] if j<255 else 0
+                vortex=self.find_vortices_q(top,bottom,left,right,i,j)
+                if vortex is not None:
+                    vortices.append(vortex)
+                    break
+
+
+    return vortices
+
+   
+    #matrix way and for one step
+    def detect_vortex_gpu(self,step,threshold=0.05,boundary_exclude=10,max_grid_dist=None):
+        wave=self.waves[step]
+        wave=cp.asarray(wave)
+        N=wave.shape[0]
+        if max_grid_dist is None:
+        max_grid_dist=N/2.0-boundary_exclude
+        def wrap(d):
+        return (d+cp.pi)%(2*cp.pi)-cp.pi
+        """
+        0<=i,j<(N-1,N-1)
+        -> [0,..,N-1][0,...N-1]
+        -> [0,..,-1][0,..,-1]
+        -> [:-1,:-1]
+        """
+        curr=wave[:-1,:-1]
+        right=wave[:-1,1:]
+        down=wave[1:,:-1]
+        diag=wave[1:,1:]
+
+
+        #get our phase
+        """
+        (i,j)--- (i,j+1)
+        |            |
+        |            |
+        (i+1,j)--(i+1,j+1)
+        """
+        phase=cp.angle(wave)
+        p1=phase[:-1,:-1]
+        p2=phase[1:,:-1]
+        p3=phase[1:,1:]
+        p4=phase[:-1,1:]
+
+        #our distances
+        """
+        p1  ---> p2   -->   p3  -->    p4 --> p1
+        [p2-p1]   [p3-p2]   [p4-p3]   [p1-p4]
+
+
+        """
+        d1=wrap(p2-p1)
+        d2=wrap(p3-p2)
+        d3=wrap(p4-p3)
+        d4=wrap(p1-p4)
+
+        phase_diff=d1+d2+d3+d4
+
+        #||dphi|-2pi| < 0.01 close to 0
+        checkPhase=cp.abs(cp.abs(phase_diff)-2*cp.pi)<1e-2
+
+        #get all densities
+        denseMap=cp.abs(wave)**2
+
+        #use slicing
+        density =cp.minimum(cp.minimum(denseMap[:-1,:-1],denseMap[1:,:-1]),cp.minimum(\
+        denseMap[1:,1:],denseMap[:-1,1:]))
+        #check the density isnt it just a false positive like at boundary
+        checkDensity=density>threshold
+        if boundary_exclude > 0:
+            boundary_mask = cp.ones_like(checkDensity, dtype=bool)
+            boundary_mask[:boundary_exclude, :] = False
+            boundary_mask[-boundary_exclude:, :] = False
+            boundary_mask[:, :boundary_exclude] = False
+            boundary_mask[:, -boundary_exclude:] = False
+            checkDensity = cp.logical_and(checkDensity, boundary_mask)
+        dpMask = cp.logical_and(checkPhase, checkDensity)
+        y,x = cp.nonzero(dpMask)
+        if len(y)==0:
+        return []
+
+        #4x3 Matrix
+        A=cp.array([[0,0,1],[0,1,1],[1,0,1],[1,1,1]])
+        first=cp.linalg.pinv(A)
+        b=cp.stack([curr[y,x],
+                    right[y,x],
+                    down[y,x],
+                    diag[y,x]],axis=0)
+
+        r=first@b
+        vortices=[]
+        #Construct parts
+        re_x,re_y,re_c=cp.real(r[0]),cp.real(r[1]),cp.real(r[2])
+        im_x,im_y,im_c=cp.imag(r[0]),cp.imag(r[1]),cp.imag(r[2])
+        M=cp.stack([cp.stack([re_x,re_y],axis=1),
+                    cp.stack([im_x,im_y],axis=1)],axis=1)
+        rhs=cp.stack([-re_c,-im_c],axis=1)
+
+        dists=cp.linalg.solve(M,rhs)
+        dx,dy=dists[:,0],dists[:,1]
+        valid_correction = (cp.abs(dx) < 0.8) & (cp.abs(dy) < 0.8)
+        f_x=x+dx-128
+        f_y=y+dy-128
+        d_c=cp.sqrt(f_x**2+f_y**2)
+        valid_pos=d_c<max_grid_dist
+        valid_mask=valid_correction & valid_pos
+        x_v=x[valid_mask]
+        y_v=y[valid_mask]
+        dx_v=dx[valid_mask]
+        dy_v=dy[valid_mask]
+
+        vortexes=[(x_v[i].item()+dx_v[i].item()-128,y_v[i].item()+dy_v[i].item()-128) for i \
+                in range(len(x_v))]
+        return vortexes
+
+        
     def create_tridiagonal(self,n,a,b,c):
         matrix=np.zeros((n,n))
         np.fill_diagonal(matrix,b)
@@ -183,8 +344,7 @@ class Solver:
         first = sp.sqrt(1/(sp.sqrt(2*math.pi)*self.a_hz))
         second = sp.exp(((-z**2)/(4*(self.a_hz**2))))
         return first*second
-    def print_out(self):
-        print("hi")
+
     def TDMAsolver(self,a, b, c, d):
  
         nf = len(d) # number of equations
