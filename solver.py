@@ -199,7 +199,7 @@ class Solver:
         counts = result.get_counts()
         prob_11=counts.get('1111',0)/128
         if prob_11>0.05:
-        return (j-128,k-128)
+            return (j-128,k-128)
 
 
    
@@ -220,7 +220,7 @@ class Solver:
                     break
 
 
-    return vortices
+        return vortices
 
    
     #matrix way and for one step
@@ -229,9 +229,9 @@ class Solver:
         wave=cp.asarray(wave)
         N=wave.shape[0]
         if max_grid_dist is None:
-        max_grid_dist=N/2.0-boundary_exclude
+            max_grid_dist=N/2.0-boundary_exclude
         def wrap(d):
-        return (d+cp.pi)%(2*cp.pi)-cp.pi
+            return (d+cp.pi)%(2*cp.pi)-cp.pi
         """
         0<=i,j<(N-1,N-1)
         -> [0,..,N-1][0,...N-1]
@@ -292,7 +292,7 @@ class Solver:
         dpMask = cp.logical_and(checkPhase, checkDensity)
         y,x = cp.nonzero(dpMask)
         if len(y)==0:
-        return []
+            return []
 
         #4x3 Matrix
         A=cp.array([[0,0,1],[0,1,1],[1,0,1],[1,1,1]])
