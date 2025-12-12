@@ -217,7 +217,6 @@ class Solver:
                 vortex=self.find_vortices_q(top,bottom,left,right,i,j)
                 if vortex is not None:
                     vortices.append(vortex)
-                    break
 
 
         return vortices
