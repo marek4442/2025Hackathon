@@ -15,8 +15,8 @@ I was interested in fluid dynamics and apriori read about Bose Einstein Condensa
 - **Solves**:Time-Dependent Nonlinear Gross-Pitaeveski Equation
 - **Transforms**: Turns the Nonlinear Gross-Pitaeveski equation into a triadiagonal subsystem and solves it as such.
 - **Allows** A study of the GPE evolution over time.
-- **Vortex Detection**: GPU and CPU versions for timely execution at a given the wavefunction at a certain step.
-- **GPU Vortex Detection**: Abillity to run and process 100 steps on a 256x256 grid or 6.5 million data points in <10s on a NVIDIA T4 Tensor Core GPU.
+- **Vortex Detection**: GPU and Quantum Computing vortex detection extensions. 
+- **GPU Vortex Detection**: Ability to run and process 100 steps on a 256x256 grid or 6.5 million data points in <10s on a NVIDIA T4 Tensor Core GPU.
 - **Vortex Dynamics**- possible formation and annihilation of lattice structures and how they evolve over time.
 
 - **Rough Numeric Stablization**: Ability to run >100 iterations allowing for seeing a more accurate representation of how the vortexes propogate over time. 
@@ -27,7 +27,7 @@ I was interested in fluid dynamics and apriori read about Bose Einstein Condensa
 ## Further Work 🛠️
 - **Complete Vortex Detection with a quantum computer**
 - *Query 1*: How can we encode continuous data into discrete data with minimizing the information lost?
-- *Query 2*: Can we maximize accuracy and minimize error? And is that done solely done by a quantum computer vortex detection algorithm or a hybrid approach? 
+- *Query 2*: Can we maximize accuracy and minimize error? And is that solely done by a quantum computer vortex detection algorithm or a hybrid approach? 
 - **Removal Of Magic Numbers**
 - *Creating a more robust solver:* Allow for multiple input formats,and user estimation on our initial wave function
 
